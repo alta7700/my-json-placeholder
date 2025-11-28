@@ -109,10 +109,22 @@ docker-compose down
 |----------|-----|----------|--------------|
 | `status` | число | HTTP статус код ответа | `200` |
 | `delayMs` | число | Задержка ответа в миллисекундах | `0` |
+| `format` | строка | Формат ответа: `json`, `xml`, `csv` | `json` |
 
 ### Request Body
 
 Любой JSON объект - будет возвращен как есть.
+
+### Формат ответа
+
+Формат ответа можно указать через:
+- Query параметр `format` (имеет приоритет): `?format=xml` или `?format=csv`
+- Заголовок `Accept`: `Accept: application/xml` или `Accept: text/csv`
+
+Поддерживаемые форматы:
+- **JSON** (по умолчанию): `application/json`
+- **XML**: `application/xml` или `text/xml`
+- **CSV**: `text/csv` или `application/csv`
 
 ### Примеры
 
@@ -131,6 +143,22 @@ curl -X POST "http://localhost:3000/test/echo?delayMs=2000" \
 curl -X POST "http://localhost:3000/test/echo?status=404" \
   -H "Content-Type: application/json" \
   -d '{"error": "not found"}'
+
+# В формате XML
+curl -X POST "http://localhost:3000/test/echo?format=xml" \
+  -H "Content-Type: application/json" \
+  -d '{"test": "data", "value": 123}'
+
+# В формате CSV
+curl -X POST "http://localhost:3000/test/echo?format=csv" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "test", "value": 123}'
+
+# Через заголовок Accept
+curl -X POST "http://localhost:3000/test/echo" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/xml" \
+  -d '{"test": "data"}'
 ```
 
 ---
@@ -166,6 +194,7 @@ curl -X POST "http://localhost:3000/test/echo?status=404" \
 | `sortDir` | строка | Направление сортировки: `asc` или `desc` | `sortDir=desc` |
 | `limit` | число | Ограничить количество элементов (должно быть > 0) | `limit=10` |
 | `fields` | строка | Список полей через запятую (только указанные поля будут в ответе) | `fields=id,name,price` |
+| `format` | строка | Формат ответа: `json`, `xml`, `csv` | `format=xml` |
 
 **Примечания:**
 - Если `sortBy` не указан или указано недопустимое поле - сортировка не применяется
@@ -188,12 +217,65 @@ curl -X POST "http://localhost:3000/test/echo?status=404" \
 
 ### Формат ответа
 
-**По умолчанию:** массив items со всеми полями
+Формат ответа можно указать через:
+- Query параметр `format` (имеет приоритет): `?format=xml` или `?format=csv`
+- Заголовок `Accept`: `Accept: application/xml` или `Accept: text/csv`
+
+Поддерживаемые форматы:
+- **JSON** (по умолчанию): `application/json` - стандартный JSON формат
+- **XML**: `application/xml` или `text/xml` - XML формат с экранированием специальных символов
+- **CSV**: `text/csv` или `application/csv` - CSV формат с заголовками, массивы объединяются через `;`
+
+**Примечания:**
+- Массивы в CSV объединяются через `; ` (например, теги: `alpha; beta; gamma`)
+- В XML массивы оборачиваются в соответствующие теги
+- Если формат не указан, используется JSON
+
+### Примеры форматов ответа
+
+**JSON (по умолчанию):**
 ```json
 [
   {"id": 1, "name": "Item 1", "status": "active", "category": "a", "price": 15.50, "rating": 4.20, "tags": ["alpha", "beta"]},
   {"id": 2, "name": "Product 2", "status": "inactive", "category": "premium", "price": 150.00, "rating": 4.80, "tags": ["featured"]}
 ]
+```
+
+**XML:**
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<items>
+  <item>
+    <id>1</id>
+    <name>Item 1</name>
+    <status>active</status>
+    <category>a</category>
+    <price>15.5</price>
+    <rating>4.2</rating>
+    <tags>
+      <item>alpha</item>
+      <item>beta</item>
+    </tags>
+  </item>
+  <item>
+    <id>2</id>
+    <name>Product 2</name>
+    <status>inactive</status>
+    <category>premium</category>
+    <price>150</price>
+    <rating>4.8</rating>
+    <tags>
+      <item>featured</item>
+    </tags>
+  </item>
+</items>
+```
+
+**CSV:**
+```csv
+id,name,status,category,price,rating,tags
+1,Item 1,active,a,15.5,4.2,alpha; beta
+2,Product 2,inactive,premium,150,4.8,featured
 ```
 
 ### Примеры запросов
@@ -225,6 +307,18 @@ curl -H "X-Exclude-Fields: tags,rating" "http://localhost:3000/test/items?limit=
 
 # Комбинированные фильтры
 curl "http://localhost:3000/test/items?status=active&category=premium&minPrice=80&sortBy=rating&sortDir=desc&limit=20"
+
+# Получить данные в формате XML
+curl "http://localhost:3000/test/items?format=xml&limit=5"
+
+# Получить данные в формате CSV
+curl "http://localhost:3000/test/items?format=csv&limit=5"
+
+# Формат через заголовок Accept
+curl -H "Accept: application/xml" "http://localhost:3000/test/items?limit=5"
+
+# Комбинация: CSV формат с фильтрацией полей
+curl "http://localhost:3000/test/items?format=csv&fields=id,name,price&limit=10"
 ```
 
 ---

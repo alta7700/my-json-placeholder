@@ -102,6 +102,150 @@ const ITEMS = Array.from({ length: 5000 }).map((_, i) => {
 
 console.log("Generated ITEMS:", ITEMS.length);
 
+// ======= Утилиты для форматирования ответа =======
+
+// Экранирование XML
+function escapeXml(unsafe) {
+  return String(unsafe)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+// Преобразование объекта в XML
+function toXml(obj, rootName = "root") {
+  if (Array.isArray(obj)) {
+    return obj.map((item) => {
+      if (typeof item === "object" && item !== null) {
+        return `<${rootName}>${toXml(item, rootName)}</${rootName}>`;
+      }
+      return `<${rootName}>${escapeXml(item)}</${rootName}>`;
+    }).join("");
+  }
+  
+  if (obj === null || obj === undefined) {
+    return "";
+  }
+  
+  if (typeof obj === "object") {
+    let xml = "";
+    for (const [key, value] of Object.entries(obj)) {
+      const safeKey = key.replace(/[^a-zA-Z0-9_]/g, "_");
+      if (Array.isArray(value)) {
+        xml += `<${safeKey}>${value.map((item) => {
+          if (typeof item === "object" && item !== null) {
+            return `<item>${toXml(item, "item")}</item>`;
+          }
+          return `<item>${escapeXml(item)}</item>`;
+        }).join("")}</${safeKey}>`;
+      } else if (typeof value === "object" && value !== null) {
+        xml += `<${safeKey}>${toXml(value, safeKey)}</${safeKey}>`;
+      } else {
+        xml += `<${safeKey}>${escapeXml(value)}</${safeKey}>`;
+      }
+    }
+    return xml;
+  }
+  
+  return escapeXml(obj);
+}
+
+// Преобразование массива объектов в CSV
+function toCsv(data) {
+  if (!Array.isArray(data) || data.length === 0) {
+    return "";
+  }
+  
+  // Получаем все уникальные ключи из всех объектов
+  const allKeys = new Set();
+  data.forEach((item) => {
+    Object.keys(item).forEach((key) => allKeys.add(key));
+  });
+  const headers = Array.from(allKeys);
+  
+  // Экранирование значения для CSV
+  const escapeCsvValue = (value) => {
+    if (value === null || value === undefined) {
+      return "";
+    }
+    const str = String(value);
+    // Если содержит запятую, кавычки или перенос строки - оборачиваем в кавычки
+    if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  
+  // Заголовки
+  const headerRow = headers.map(escapeCsvValue).join(",");
+  
+  // Строки данных
+  const rows = data.map((item) => {
+    return headers.map((key) => {
+      const value = item[key];
+      if (Array.isArray(value)) {
+        return escapeCsvValue(value.join("; "));
+      }
+      return escapeCsvValue(value);
+    }).join(",");
+  });
+  
+  return [headerRow, ...rows].join("\n");
+}
+
+// Определение формата ответа
+function getResponseFormat(req) {
+  // Приоритет: query параметр format > заголовок Accept
+  const formatParam = req.query.format?.toLowerCase();
+  if (formatParam && ["json", "xml", "csv"].includes(formatParam)) {
+    return formatParam;
+  }
+  
+  const acceptHeader = req.header("Accept") || "";
+  if (acceptHeader.includes("application/xml") || acceptHeader.includes("text/xml")) {
+    return "xml";
+  }
+  if (acceptHeader.includes("text/csv") || acceptHeader.includes("application/csv")) {
+    return "csv";
+  }
+  if (acceptHeader.includes("application/json")) {
+    return "json";
+  }
+  
+  // По умолчанию JSON
+  return "json";
+}
+
+// Отправка ответа в нужном формате
+function sendFormattedResponse(res, data, format) {
+  switch (format) {
+    case "xml":
+      res.type("application/xml");
+      if (Array.isArray(data)) {
+        const itemsXml = toXml(data, "item");
+        res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<items>${itemsXml}</items>`);
+      } else {
+        res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<root>${toXml(data, "root")}</root>`);
+      }
+      break;
+    case "csv":
+      res.type("text/csv");
+      if (Array.isArray(data)) {
+        res.send(toCsv(data));
+      } else {
+        // Для одного объекта создаем массив из одного элемента
+        res.send(toCsv([data]));
+      }
+      break;
+    case "json":
+    default:
+      res.json(data);
+      break;
+  }
+}
+
 // ======= POST /test/echo =======
 /*
   Опции через query:
@@ -120,11 +264,13 @@ app.post("/test/echo", (req, res) => {
 
   const httpStatus = Number(status) || 200;
   const delay = Number(delayMs) || 0;
+  const format = getResponseFormat(req);
 
   const responseBody = req.body;
 
   const sendResponse = () => {
-    res.status(httpStatus).json(responseBody);
+    res.status(httpStatus);
+    sendFormattedResponse(res, responseBody, format);
   };
 
   if (delay > 0) {
@@ -317,7 +463,8 @@ app.get("/test/items", (req, res) => {
       });
     }
 
-    res.json(finalItems);
+    const format = getResponseFormat(req);
+    sendFormattedResponse(res, finalItems, format);
 });
 
 app.listen(3000, () => {
