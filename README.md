@@ -114,17 +114,17 @@ API поддерживает три типа авторизации: Basic Auth,
 # Правильные креденшалы
 curl -H "X-use-basic: true" \
   -u "admin:secret123" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 
 # Или с явным заголовком Authorization
 curl -H "X-use-basic: true" \
   -H "Authorization: Basic YWRtaW46c2VjcmV0MTIz" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 
 # Неверные креденшалы (вернет 401)
 curl -H "X-use-basic: true" \
   -u "wrong:password" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 ```
 
 ### API Key
@@ -133,17 +133,17 @@ curl -H "X-use-basic: true" \
 # Правильный API Key
 curl -H "X-use-api-key: true" \
   -H "X-API-Key: test-api-key-12345" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 
 # Или через Authorization заголовок
 curl -H "X-use-api-key: true" \
   -H "Authorization: ApiKey test-api-key-12345" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 
 # Неверный API Key (вернет 401)
 curl -H "X-use-api-key: true" \
   -H "X-API-Key: wrong-key" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 ```
 
 ### Bearer Token
@@ -152,12 +152,12 @@ curl -H "X-use-api-key: true" \
 # Правильный Bearer Token
 curl -H "X-use-bearer: true" \
   -H "Authorization: Bearer test-bearer-token-67890" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 
 # Неверный Bearer Token (вернет 401)
 curl -H "X-use-bearer: true" \
   -H "Authorization: Bearer wrong-token" \
-  http://localhost:3000/test/items
+  https://placeholder.demo.tascan.ru/test/items
 ```
 
 ### Без авторизации
@@ -166,7 +166,7 @@ curl -H "X-use-bearer: true" \
 
 ```bash
 # Работает без авторизации
-curl http://localhost:3000/test/items
+curl https://placeholder.demo.tascan.ru/test/items
 ```
 
 ---
@@ -215,32 +215,32 @@ curl http://localhost:3000/test/items
 
 ```bash
 # Базовый запрос
-curl -X POST http://localhost:3000/test/echo \
+curl -X POST https://placeholder.demo.tascan.ru/test/echo \
   -H "Content-Type: application/json" \
   -d '{"test": "data"}'
 
 # С задержкой 2 секунды
-curl -X POST "http://localhost:3000/test/echo?delayMs=2000" \
+curl -X POST "https://placeholder.demo.tascan.ru/test/echo?delayMs=2000" \
   -H "Content-Type: application/json" \
   -d '{"test": "data"}'
 
 # С кастомным статусом
-curl -X POST "http://localhost:3000/test/echo?status=404" \
+curl -X POST "https://placeholder.demo.tascan.ru/test/echo?status=404" \
   -H "Content-Type: application/json" \
   -d '{"error": "not found"}'
 
 # В формате XML
-curl -X POST "http://localhost:3000/test/echo?format=xml" \
+curl -X POST "https://placeholder.demo.tascan.ru/test/echo?format=xml" \
   -H "Content-Type: application/json" \
   -d '{"test": "data", "value": 123}'
 
 # В формате CSV
-curl -X POST "http://localhost:3000/test/echo?format=csv" \
+curl -X POST "https://placeholder.demo.tascan.ru/test/echo?format=csv" \
   -H "Content-Type: application/json" \
   -d '{"name": "test", "value": 123}'
 
 # Через заголовок Accept
-curl -X POST "http://localhost:3000/test/echo" \
+curl -X POST "https://placeholder.demo.tascan.ru/test/echo" \
   -H "Content-Type: application/json" \
   -H "Accept: application/xml" \
   -d '{"test": "data"}'
@@ -367,43 +367,43 @@ id,name,status,category,price,rating,tags
 
 ```bash
 # Получить все items
-curl http://localhost:3000/test/items
+curl https://placeholder.demo.tascan.ru/test/items
 
 # Фильтр по статусу
-curl "http://localhost:3000/test/items?status=active"
+curl "https://placeholder.demo.tascan.ru/test/items?status=active"
 
 # Поиск по названию
-curl "http://localhost:3000/test/items?q=Product"
+curl "https://placeholder.demo.tascan.ru/test/items?q=Product"
 
 # Фильтр по цене и рейтингу
-curl "http://localhost:3000/test/items?minPrice=50&maxPrice=100&minRating=4"
+curl "https://placeholder.demo.tascan.ru/test/items?minPrice=50&maxPrice=100&minRating=4"
 
 # Сортировка по цене (по убыванию) и лимит
-curl "http://localhost:3000/test/items?sortBy=price&sortDir=desc&limit=10"
+curl "https://placeholder.demo.tascan.ru/test/items?sortBy=price&sortDir=desc&limit=10"
 
 # Выбор только определенных полей через query параметр
-curl "http://localhost:3000/test/items?fields=id,name,price&limit=5"
+curl "https://placeholder.demo.tascan.ru/test/items?fields=id,name,price&limit=5"
 
 # Выбор полей через заголовок (включить только указанные)
-curl -H "X-Include-Fields: id,name,price" "http://localhost:3000/test/items?limit=5"
+curl -H "X-Include-Fields: id,name,price" "https://placeholder.demo.tascan.ru/test/items?limit=5"
 
 # Исключение полей через заголовок (вернуть все кроме указанных)
-curl -H "X-Exclude-Fields: tags,rating" "http://localhost:3000/test/items?limit=5"
+curl -H "X-Exclude-Fields: tags,rating" "https://placeholder.demo.tascan.ru/test/items?limit=5"
 
 # Комбинированные фильтры
-curl "http://localhost:3000/test/items?status=active&category=premium&minPrice=80&sortBy=rating&sortDir=desc&limit=20"
+curl "https://placeholder.demo.tascan.ru/test/items?status=active&category=premium&minPrice=80&sortBy=rating&sortDir=desc&limit=20"
 
 # Получить данные в формате XML
-curl "http://localhost:3000/test/items?format=xml&limit=5"
+curl "https://placeholder.demo.tascan.ru/test/items?format=xml&limit=5"
 
 # Получить данные в формате CSV
-curl "http://localhost:3000/test/items?format=csv&limit=5"
+curl "https://placeholder.demo.tascan.ru/test/items?format=csv&limit=5"
 
 # Формат через заголовок Accept
-curl -H "Accept: application/xml" "http://localhost:3000/test/items?limit=5"
+curl -H "Accept: application/xml" "https://placeholder.demo.tascan.ru/test/items?limit=5"
 
 # Комбинация: CSV формат с фильтрацией полей
-curl "http://localhost:3000/test/items?format=csv&fields=id,name,price&limit=10"
+curl "https://placeholder.demo.tascan.ru/test/items?format=csv&fields=id,name,price&limit=10"
 ```
 
 ---
