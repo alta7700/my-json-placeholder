@@ -1,0 +1,252 @@
+# Test API Server - Документация для тестировщика
+
+## Запуск сервера
+
+### Локальный запуск
+
+```bash
+# Установка зависимостей
+npm install
+
+# Запуск сервера
+node test-api-server.mjs
+# или
+npm start
+```
+
+Сервер запускается на `http://localhost:3000`
+
+### Запуск в Docker
+
+#### Сборка образа
+
+```bash
+docker build -t test-api-server .
+```
+
+#### Запуск контейнера
+
+```bash
+# Базовый запуск
+docker run -d -p 3000:3000 --name test-api test-api-server
+
+# С перезапуском при падении
+docker run -d -p 3000:3000 --restart unless-stopped --name test-api test-api-server
+
+# С указанием хоста (для доступа извне)
+docker run -d -p 0.0.0.0:3000:3000 --name test-api test-api-server
+```
+
+#### Управление контейнером
+
+```bash
+# Остановка
+docker stop test-api
+
+# Запуск
+docker start test-api
+
+# Перезапуск
+docker restart test-api
+
+# Просмотр логов
+docker logs test-api
+
+# Просмотр логов в реальном времени
+docker logs -f test-api
+
+# Удаление контейнера
+docker rm test-api
+
+# Удаление образа
+docker rmi test-api-server
+```
+
+#### Docker Compose (опционально)
+
+Создайте файл `docker-compose.yml`:
+
+```yaml
+version: '3.8'
+
+services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    container_name: test-api
+```
+
+Запуск:
+
+```bash
+docker-compose up -d
+docker-compose logs -f
+docker-compose down
+```
+
+## Структура данных
+
+Сервер генерирует **5000 тестовых items** при старте. Каждый item содержит:
+- `id` - числовой идентификатор (1-5000)
+- `name` - название (например: "Item 1", "Product 2", "Alpha 3")
+- `status` - статус: `"active"` или `"inactive"` (70% active, 30% inactive)
+- `category` - категория: `"a"`, `"b"`, `"c"`, `"premium"`, `"discount"`
+- `price` - цена (0-200, округлено до 2 знаков)
+- `rating` - рейтинг (0-5, округлено до 2 знаков, чаще 3-5)
+- `tags` - массив тегов (1-4 тега из списка: alpha, beta, gamma, cheap, expensive, featured, rare, limited, new, sale)
+
+---
+
+## POST /test/echo
+
+Эндпоинт для эхо-тестирования: возвращает тело запроса обратно.
+
+### Query параметры
+
+| Параметр | Тип | Описание | По умолчанию |
+|----------|-----|----------|--------------|
+| `status` | число | HTTP статус код ответа | `200` |
+| `delayMs` | число | Задержка ответа в миллисекундах | `0` |
+
+### Request Body
+
+Любой JSON объект - будет возвращен как есть.
+
+### Примеры
+
+```bash
+# Базовый запрос
+curl -X POST http://localhost:3000/test/echo \
+  -H "Content-Type: application/json" \
+  -d '{"test": "data"}'
+
+# С задержкой 2 секунды
+curl -X POST "http://localhost:3000/test/echo?delayMs=2000" \
+  -H "Content-Type: application/json" \
+  -d '{"test": "data"}'
+
+# С кастомным статусом
+curl -X POST "http://localhost:3000/test/echo?status=404" \
+  -H "Content-Type: application/json" \
+  -d '{"error": "not found"}'
+```
+
+---
+
+## GET /test/items
+
+Эндпоинт для получения списка items с фильтрацией, сортировкой и пагинацией.
+
+### Фильтры (Query параметры)
+
+| Параметр | Тип | Описание | Пример |
+|----------|-----|----------|--------|
+| `status` | строка | Точное совпадение статуса | `status=active` |
+| `category` | строка | Точное совпадение категории | `category=premium` |
+| `id` | число | Точное совпадение id | `id=42` |
+| `minId` | число | Минимальный id (включительно) | `minId=100` |
+| `maxId` | число | Максимальный id (включительно) | `maxId=200` |
+| `q` | строка | Поиск подстроки в `name` (регистронезависимо) | `q=item` |
+| `nameStartsWith` | строка | `name` начинается с префикса (регистронезависимо) | `nameStartsWith=Product` |
+| `tag` | строка | Элемент содержит указанный тег (регистронезависимо) | `tag=featured` |
+| `minPrice` | число | Минимальная цена (включительно) | `minPrice=50` |
+| `maxPrice` | число | Максимальная цена (включительно) | `maxPrice=100` |
+| `minRating` | число | Минимальный рейтинг (включительно) | `minRating=4` |
+| `maxRating` | число | Максимальный рейтинг (включительно) | `maxRating=5` |
+
+**Примечание:** Все фильтры можно комбинировать. Фильтры применяются последовательно (AND логика).
+
+### Управление формой ответа (Query параметры)
+
+| Параметр | Тип | Описание | Пример |
+|----------|-----|----------|--------|
+| `sortBy` | строка | Поле для сортировки: `id`, `name`, `status`, `category`, `price`, `rating` | `sortBy=price` |
+| `sortDir` | строка | Направление сортировки: `asc` или `desc` | `sortDir=desc` |
+| `limit` | число | Ограничить количество элементов (должно быть > 0) | `limit=10` |
+| `fields` | строка | Список полей через запятую (только указанные поля будут в ответе) | `fields=id,name,price` |
+
+**Примечания:**
+- Если `sortBy` не указан или указано недопустимое поле - сортировка не применяется
+- По умолчанию `sortDir=asc`
+- Если `limit` не указан, 0, отрицательный или не число - лимит не применяется
+- `fields` принимает список через запятую, пробелы обрезаются (например: `fields=id, name, price`)
+
+### Управление полями через заголовки (Headers)
+
+| Заголовок | Описание | Пример |
+|-----------|----------|--------|
+| `X-Include-Fields` | Вернуть только указанные поля (через запятую) | `X-Include-Fields: id,name,price` |
+| `X-Exclude-Fields` | Вернуть все поля кроме указанных (через запятую) | `X-Exclude-Fields: tags,rating` |
+
+**Примечания:**
+- Заголовки работают только если не указан query параметр `fields` (который имеет приоритет)
+- Если указан `X-Include-Fields`, то `X-Exclude-Fields` игнорируется
+- Пробелы в списке полей обрезаются автоматически
+- Если поле не существует в item, оно просто не включается/не исключается
+
+### Формат ответа
+
+**По умолчанию:** массив items со всеми полями
+```json
+[
+  {"id": 1, "name": "Item 1", "status": "active", "category": "a", "price": 15.50, "rating": 4.20, "tags": ["alpha", "beta"]},
+  {"id": 2, "name": "Product 2", "status": "inactive", "category": "premium", "price": 150.00, "rating": 4.80, "tags": ["featured"]}
+]
+```
+
+### Примеры запросов
+
+```bash
+# Получить все items
+curl http://localhost:3000/test/items
+
+# Фильтр по статусу
+curl "http://localhost:3000/test/items?status=active"
+
+# Поиск по названию
+curl "http://localhost:3000/test/items?q=Product"
+
+# Фильтр по цене и рейтингу
+curl "http://localhost:3000/test/items?minPrice=50&maxPrice=100&minRating=4"
+
+# Сортировка по цене (по убыванию) и лимит
+curl "http://localhost:3000/test/items?sortBy=price&sortDir=desc&limit=10"
+
+# Выбор только определенных полей через query параметр
+curl "http://localhost:3000/test/items?fields=id,name,price&limit=5"
+
+# Выбор полей через заголовок (включить только указанные)
+curl -H "X-Include-Fields: id,name,price" "http://localhost:3000/test/items?limit=5"
+
+# Исключение полей через заголовок (вернуть все кроме указанных)
+curl -H "X-Exclude-Fields: tags,rating" "http://localhost:3000/test/items?limit=5"
+
+# Комбинированные фильтры
+curl "http://localhost:3000/test/items?status=active&category=premium&minPrice=80&sortBy=rating&sortDir=desc&limit=20"
+```
+
+---
+
+## Важные детали реализации
+
+1. **Детерминированность данных:** При каждом перезапуске сервера генерируются одинаковые 5000 items (используется фиксированный seed для генератора случайных чисел).
+
+2. **Регистронезависимость:** Фильтры `q`, `nameStartsWith` и `tag` работают без учета регистра.
+
+3. **Обработка чисел:** Параметры, которые должны быть числами, преобразуются через `Number()`. Невалидные значения игнорируются или приводят к дефолтному поведению.
+
+4. **Логика фильтров:** Все фильтры применяются последовательно (AND). Если фильтр не указан, он не применяется.
+
+5. **Сортировка:** Применяется только если `sortBy` указан и является допустимым полем. Сортировка лексикографическая для строк и числовая для чисел.
+
+6. **Лимит:** Применяется только если значение > 0 и является конечным числом.
+
+7. **Поля:** 
+   - Query параметр `fields` имеет приоритет над заголовками
+   - Заголовок `X-Include-Fields` возвращает только указанные поля
+   - Заголовок `X-Exclude-Fields` возвращает все поля кроме указанных
+   - Если указаны оба заголовка, используется `X-Include-Fields`
+   - Если поле не существует в item, оно просто не включается/не исключается
+
