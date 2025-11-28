@@ -4,6 +4,87 @@ import express from "express";
 const app = express();
 app.use(express.json());
 
+// ======= Авторизация =======
+
+// Хардкоженные креденшалы
+const AUTH_CREDENTIALS = {
+  basic: {
+    username: "admin",
+    password: "secret123"
+  },
+  apiKey: "test-api-key-12345",
+  bearer: "test-bearer-token-67890"
+};
+
+// Middleware для проверки авторизации
+function authMiddleware(req, res, next) {
+  const useBasic = req.header("X-use-basic");
+  const useApiKey = req.header("X-use-api-key");
+  const useBearer = req.header("X-use-bearer");
+
+  // Если ни один заголовок не указан - пропускаем без проверки
+  if (!useBasic && !useApiKey && !useBearer) {
+    return next();
+  }
+
+  // Проверка Basic Auth
+  if (useBasic) {
+    const authHeader = req.header("Authorization");
+    if (!authHeader || !authHeader.startsWith("Basic ")) {
+      return res.status(401).json({ error: "Unauthorized: Basic auth required" });
+    }
+
+    const base64Credentials = authHeader.split(" ")[1];
+    const credentials = Buffer.from(base64Credentials, "base64").toString("utf-8");
+    const [username, password] = credentials.split(":");
+
+    if (username !== AUTH_CREDENTIALS.basic.username || password !== AUTH_CREDENTIALS.basic.password) {
+      return res.status(401).json({ error: "Unauthorized: Invalid Basic auth credentials" });
+    }
+
+    return next();
+  }
+
+  // Проверка API Key
+  if (useApiKey) {
+    let apiKey = req.header("X-API-Key");
+    
+    // Если не найден в X-API-Key, проверяем Authorization: ApiKey <key>
+    if (!apiKey) {
+      const authHeader = req.header("Authorization");
+      if (authHeader && authHeader.match(/^ApiKey\s+/i)) {
+        apiKey = authHeader.replace(/^ApiKey\s+/i, "").trim();
+      }
+    }
+    
+    if (!apiKey || apiKey !== AUTH_CREDENTIALS.apiKey) {
+      return res.status(401).json({ error: "Unauthorized: Invalid API key" });
+    }
+
+    return next();
+  }
+
+  // Проверка Bearer Token
+  if (useBearer) {
+    const authHeader = req.header("Authorization");
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Unauthorized: Bearer token required" });
+    }
+
+    const token = authHeader.split(" ")[1];
+    if (token !== AUTH_CREDENTIALS.bearer) {
+      return res.status(401).json({ error: "Unauthorized: Invalid Bearer token" });
+    }
+
+    return next();
+  }
+
+  next();
+}
+
+// Применяем middleware ко всем эндпоинтам
+app.use(authMiddleware);
+
 // ======= Генерация ITEMS (5000 штук) =======
 
 // Детерминированный псевдо-рандом (чтобы при каждом рестарте данные были одинаковые)

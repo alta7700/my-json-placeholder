@@ -86,6 +86,91 @@ docker-compose logs -f
 docker-compose down
 ```
 
+---
+
+## Авторизация
+
+API поддерживает три типа авторизации: Basic Auth, API Key и Bearer Token. Авторизация **опциональна** - если заголовки авторизации не переданы, запросы обрабатываются без проверки.
+
+### Хардкоженные креденшалы
+
+| Тип авторизации | Креденшалы |
+|----------------|------------|
+| **Basic Auth** | Username: `admin`, Password: `secret123` |
+| **API Key** | `test-api-key-12345` |
+| **Bearer Token** | `test-bearer-token-67890` |
+
+### Использование авторизации
+
+Для использования авторизации необходимо передать:
+1. Заголовок с указанием типа авторизации: `X-use-basic`, `X-use-api-key` или `X-use-bearer`
+2. Соответствующие креденшалы в заголовке `Authorization` или `X-API-Key`
+
+**Важно:** Если передан заголовок `X-use-*`, но креденшалы неверные или отсутствуют, возвращается **401 Unauthorized**.
+
+### Basic Auth
+
+```bash
+# Правильные креденшалы
+curl -H "X-use-basic: true" \
+  -u "admin:secret123" \
+  http://localhost:3000/test/items
+
+# Или с явным заголовком Authorization
+curl -H "X-use-basic: true" \
+  -H "Authorization: Basic YWRtaW46c2VjcmV0MTIz" \
+  http://localhost:3000/test/items
+
+# Неверные креденшалы (вернет 401)
+curl -H "X-use-basic: true" \
+  -u "wrong:password" \
+  http://localhost:3000/test/items
+```
+
+### API Key
+
+```bash
+# Правильный API Key
+curl -H "X-use-api-key: true" \
+  -H "X-API-Key: test-api-key-12345" \
+  http://localhost:3000/test/items
+
+# Или через Authorization заголовок
+curl -H "X-use-api-key: true" \
+  -H "Authorization: ApiKey test-api-key-12345" \
+  http://localhost:3000/test/items
+
+# Неверный API Key (вернет 401)
+curl -H "X-use-api-key: true" \
+  -H "X-API-Key: wrong-key" \
+  http://localhost:3000/test/items
+```
+
+### Bearer Token
+
+```bash
+# Правильный Bearer Token
+curl -H "X-use-bearer: true" \
+  -H "Authorization: Bearer test-bearer-token-67890" \
+  http://localhost:3000/test/items
+
+# Неверный Bearer Token (вернет 401)
+curl -H "X-use-bearer: true" \
+  -H "Authorization: Bearer wrong-token" \
+  http://localhost:3000/test/items
+```
+
+### Без авторизации
+
+Если заголовки `X-use-*` не переданы, запросы обрабатываются без проверки авторизации:
+
+```bash
+# Работает без авторизации
+curl http://localhost:3000/test/items
+```
+
+---
+
 ## Структура данных
 
 Сервер генерирует **5000 тестовых items** при старте. Каждый item содержит:
